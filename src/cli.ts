@@ -70,10 +70,12 @@ function isDeviceSelectionError(error: unknown): error is DeviceCliError | Devic
 
 const exitFor = (verdict: Verdict) => EXIT[verdict];
 
-function limitValue(name: string, raw: string | undefined): number | undefined {
+/** Parses a run-limit flag. Only plain ASCII base-10 digits count: `Number` alone would let a blank value
+ *  through as 0, and hex, scientific notation or padded whitespace through as other whole numbers. */
+export function limitValue(name: string, raw: string | undefined): number | undefined {
   if (raw === undefined) return undefined;
   const value = Number(raw);
-  if (!Number.isSafeInteger(value)) throw new StartError(`--${name} must be a whole number`);
+  if (!/^[0-9]+$/.test(raw) || !Number.isSafeInteger(value)) throw new StartError(`--${name} must be a whole number`);
   return value;
 }
 
