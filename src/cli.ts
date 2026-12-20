@@ -79,6 +79,13 @@ export function limitValue(name: string, raw: string | undefined): number | unde
   return value;
 }
 
+/** Parses `--wait-ms` by the same digits-only rule as a run limit. A malformed value becomes NaN, so the observed
+ *  read check refuses it in its own JSON error envelope rather than as a start error. */
+export function waitMsValue(raw: string): number {
+  const value = Number(raw);
+  return /^[0-9]+$/.test(raw) && Number.isSafeInteger(value) ? value : Number.NaN;
+}
+
 async function readScript(projectDir: string, path: string): Promise<unknown> {
   let text: string;
   try { text = await readFile(resolve(projectDir, path), 'utf8'); }
@@ -124,7 +131,7 @@ async function dispatchCli(args: string[], composition: CliComposition): Promise
         .some(name => parsed.values[name as keyof typeof parsed.values] !== undefined);
       process.exitCode = await runObservedCommand(module, command, disallowed ? undefined : argument, {
         json: parsed.values.json ?? false, projectDir, signal: controller.signal,
-        ...(parsed.values['wait-ms'] !== undefined ? { waitMs: Number(parsed.values['wait-ms']) } : {}),
+        ...(parsed.values['wait-ms'] !== undefined ? { waitMs: waitMsValue(parsed.values['wait-ms']) } : {}),
         write: text => { output = new Promise<void>(done => { process.stdout.write(text, () => done()); }); } });
     } finally {
       try { await module.close(); }
