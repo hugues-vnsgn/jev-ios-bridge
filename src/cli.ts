@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod/v4';
-import { BridgeService } from './service.js';
+import { BridgeService, RUN_LIMIT_BOUNDS } from './service.js';
 import { appiumCaptureDriver, captureCommand } from './capture.js';
 import { createMcpServer } from './mcp/index.js';
 import { DeviceCliError, DeviceReasonError, deviceWindowOpener, selectAndroidDeviceName, selectDeviceId } from './device/index.js';
@@ -77,6 +77,13 @@ export function limitValue(name: string, raw: string | undefined): number | unde
   const value = Number(raw);
   if (!/^[0-9]+$/.test(raw) || !Number.isSafeInteger(value)) throw new StartError(`--${name} must be a whole number`);
   return value;
+}
+
+/** Refuses a parsed run limit outside the range a run accepts, naming the flag rather than the script's field. */
+export function checkLimitRange(name: 'max-steps' | 'timeout-ms', value: number | undefined): void {
+  if (value === undefined) return;
+  const { min, max } = RUN_LIMIT_BOUNDS[name === 'max-steps' ? 'maxSteps' : 'wallTimeMs'];
+  if (value < min || value > max) throw new StartError(`--${name} must be a whole number from ${min} to ${max}`);
 }
 
 /** Parses `--wait-ms` by the same digits-only rule as a run limit. A malformed value becomes NaN, so the observed
@@ -156,6 +163,8 @@ async function dispatchCli(args: string[], composition: CliComposition): Promise
     ...(parsed.values['timeout-ms'] === undefined ? {} : { wallTimeMs: limitValue('timeout-ms', parsed.values['timeout-ms']) }),
   };
   if (command !== 'run' && Object.keys(limits).length) throw new StartError('Run limits apply only to run');
+  checkLimitRange('max-steps', limits.maxSteps);
+  checkLimitRange('timeout-ms', limits.wallTimeMs);
   if (!['run', 'capture'].includes(command) && parsed.values.profile !== undefined) throw new StartError('--profile applies only to run and capture');
   if (['mcp', 'logs', 'capture'].includes(command) && parsed.values.json) throw new StartError('--json applies only to run and report');
   if (command !== 'run' && parsed.values['no-log-pane']) throw new StartError('--no-log-pane applies only to run');
