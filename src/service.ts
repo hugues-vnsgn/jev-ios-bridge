@@ -35,9 +35,15 @@ interface Job { abort: AbortController; done: Promise<void>; state: 'running' | 
 /** A run's state: `needs_claude` while it is paused on a hand-back, holding the device. */
 export type RunState = 'running' | 'needs_claude' | 'finished' | 'interrupted';
 
+/** The ranges a run's step and wall-time limits must fall in, shared by the CLI flags and start_scenario. */
+export const RUN_LIMIT_BOUNDS = {
+  maxSteps: { min: 1, max: 100 },
+  wallTimeMs: { min: 1, max: 3_600_000 },
+} as const;
+
 export const startLimitsSchema = z.strictObject({
-  maxSteps: z.number().int().min(1).max(100).optional(),
-  wallTimeMs: z.number().int().min(1).max(3_600_000).optional(),
+  maxSteps: z.number().int().min(RUN_LIMIT_BOUNDS.maxSteps.min).max(RUN_LIMIT_BOUNDS.maxSteps.max).optional(),
+  wallTimeMs: z.number().int().min(RUN_LIMIT_BOUNDS.wallTimeMs.min).max(RUN_LIMIT_BOUNDS.wallTimeMs.max).optional(),
   ...profileBudgetsSchema.shape,
 });
 /** The limits with driven mode's: how long a hand-back pause waits for Claude (default 5 minutes). Published by
