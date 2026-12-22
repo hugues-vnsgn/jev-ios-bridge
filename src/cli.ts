@@ -118,7 +118,7 @@ async function dispatchCli(args: string[], composition: CliComposition): Promise
   const runsDir = process.env.JEV_RUNS_DIR ?? join(projectDir, '.jev-runs');
   let parsed;
   try {
-    parsed = parseArgs({ args, allowPositionals: true, options: cliOptions });
+    parsed = parseArgs({ args, allowPositionals: true, options: cliOptions, tokens: true });
   } catch (error) { throw new StartError(`${(error as Error).message}\n${USAGE}`); }
   const [command, argument] = parsed.positionals;
   if (parsed.values.version) { console.log(BRIDGE_VERSION); return; }
@@ -158,6 +158,12 @@ async function dispatchCli(args: string[], composition: CliComposition): Promise
   const expected = command === 'mcp' || command === 'capture' ? 1 : 2;
   if (!['run', 'report', 'logs', 'capture', 'mcp'].includes(command)) throw new StartError(`Unknown command: ${command}\n${USAGE}`);
   if (parsed.positionals.length !== expected) throw new StartError(`Wrong number of arguments for ${command}\n${USAGE}`);
+  // parseArgs keeps only the last value of a repeated flag, so a repeated run limit would silently pick one.
+  for (const name of ['max-steps', 'timeout-ms']) {
+    if (parsed.tokens.filter(token => token.kind === 'option' && token.name === name).length > 1) {
+      throw new StartError(`--${name} was given more than once`);
+    }
+  }
   const limits = {
     ...(parsed.values['max-steps'] === undefined ? {} : { maxSteps: limitValue('max-steps', parsed.values['max-steps']) }),
     ...(parsed.values['timeout-ms'] === undefined ? {} : { wallTimeMs: limitValue('timeout-ms', parsed.values['timeout-ms']) }),
